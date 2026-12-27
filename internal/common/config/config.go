@@ -41,15 +41,18 @@ type (
 		ReloadSwitch   bool             `yaml:"reload_switch"`
 		Forward        ForwardConfig    `yaml:"forward"`
 		ToolAccess     ToolAccessConfig `yaml:"tool_access"`
-		PID            string           `yaml:"pid"`
-		SuperAdmin     SuperAdminConfig `yaml:"super_admin"`
-		Logger         LoggerConfig     `yaml:"logger"`
-		Tracing        trace.Config     `yaml:"tracing"`
-		Storage        StorageConfig    `yaml:"storage"`
-		Notifier       NotifierConfig   `yaml:"notifier"`
-		Session        SessionConfig    `yaml:"session"`
-		Auth           AuthConfig       `yaml:"auth"`
-		Metrics        MetricsConfig    `yaml:"metrics"`
+		// GatewayAuthTokens is a comma-separated (or YAML list) set of API tokens
+		// required to access gateway MCP endpoints. Empty disables authentication.
+		GatewayAuthTokens StringList       `yaml:"gateway_auth_tokens"`
+		PID               string           `yaml:"pid"`
+		SuperAdmin        SuperAdminConfig `yaml:"super_admin"`
+		Logger            LoggerConfig     `yaml:"logger"`
+		Tracing           trace.Config     `yaml:"tracing"`
+		Storage           StorageConfig    `yaml:"storage"`
+		Notifier          NotifierConfig   `yaml:"notifier"`
+		Session           SessionConfig    `yaml:"session"`
+		Auth              AuthConfig       `yaml:"auth"`
+		Metrics           MetricsConfig    `yaml:"metrics"`
 	}
 
 	// MetricsConfig controls Prometheus metrics exposure

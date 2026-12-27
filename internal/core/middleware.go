@@ -1,6 +1,7 @@
 package core
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"runtime"
 	"strings"
@@ -179,6 +180,33 @@ func (s *Server) corsMiddleware(cors *config.CORSConfig) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// checkGatewayToken validates the gateway API token carried by the request.
+// Accepted forms:
+//   - "Authorization: Bearer <token>"
+//   - "X-API-Key: <token>"
+//
+// Comparison is constant-time to prevent timing side channels.
+func (s *Server) checkGatewayToken(r *http.Request) bool {
+	token := r.Header.Get("X-API-Key")
+	if token == "" {
+		if h := r.Header.Get("Authorization"); h != "" {
+			parts := strings.SplitN(h, " ", 2)
+			if len(parts) == 2 && strings.EqualFold(strings.TrimSpace(parts[0]), "Bearer") {
+				token = strings.TrimSpace(parts[1])
+			}
+		}
+	}
+	if token == "" {
+		return false
+	}
+	for _, expected := range s.gatewayAuthTokens {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // EnableTracing attaches OpenTelemetry gin middleware using the given service name.

@@ -218,6 +218,7 @@ func run() {
 		a,
 		core.WithForwardConfig(cfg.Forward),
 		core.WithToolAccessConfig(cfg.ToolAccess),
+		core.WithAuthTokens(cfg.GatewayAuthTokens),
 		core.WithTraceCapture(cfg.Tracing.Capture),
 		core.WithTracing(tracingServiceName), // Register OTel middleware early
 	)

@@ -72,6 +72,9 @@ type (
 		toolAccess         config.ToolAccessConfig
 		internalNetACL     internalNetworkAllowlist
 		internalNetEnabled bool
+		// gatewayAuthTokens holds API tokens for gateway endpoint authentication.
+		// Empty slice means authentication is disabled (backward compatible).
+		gatewayAuthTokens []string
 		// Pre-parsed header lists for efficient lookup
 		ignoreHeaders   []string
 		allowHeaders    []string
@@ -100,6 +103,13 @@ func WithToolAccessConfig(cfg config.ToolAccessConfig) ServerOption {
 // WithTracing sets the tracing service name for OpenTelemetry.
 func WithTracing(serviceName string) ServerOption {
 	return func(s *Server) { s.tracingService = serviceName }
+}
+
+// WithAuthTokens sets API tokens required for gateway MCP endpoint access.
+// Each call replaces the previous list. Tokens are compared in constant time.
+// An empty list disables gateway authentication (default, backward compatible).
+func WithAuthTokens(tokens []string) ServerOption {
+	return func(s *Server) { s.applyAuthTokens(tokens) }
 }
 
 // NewServer creates a new MCP server. Required params are explicit; optional
@@ -175,6 +185,21 @@ func (s *Server) applyToolAccessConfig(cfg config.ToolAccessConfig) {
 	s.internalNetACL = allowlist
 }
 
+// applyAuthTokens stores the gateway authentication token list.
+func (s *Server) applyAuthTokens(tokens []string) {
+	filtered := make([]string, 0, len(tokens))
+	for _, t := range tokens {
+		if t = strings.TrimSpace(t); t != "" {
+			filtered = append(filtered, t)
+		}
+	}
+	s.gatewayAuthTokens = filtered
+	if len(filtered) > 0 && s.logger != nil {
+		s.logger.Info("gateway endpoint authentication enabled",
+			zap.Int("token_count", len(filtered)))
+	}
+}
+
 // RegisterRoutes registers routes with the given router for MCP servers
 func (s *Server) RegisterRoutes(ctx context.Context) error {
 	s.router.GET("/health_check", func(c *gin.Context) {
@@ -245,6 +270,19 @@ func (s *Server) handleRoot(c *gin.Context) {
 		zap.String("prefix", prefix),
 		zap.String("endpoint", endpoint),
 		zap.String("remote_addr", c.Request.RemoteAddr))
+
+	// Gateway endpoint authentication.
+	// NoRoute only serves MCP gateway paths (/health_check, /static and OAuth
+	// routes are explicitly registered), except /_reload which is the internal
+	// config-reload trigger and must stay reachable for API-mode notifiers.
+	if len(s.gatewayAuthTokens) > 0 && path != "/_reload" && !s.checkGatewayToken(c.Request) {
+		s.logger.Warn("gateway request rejected: missing or invalid token",
+			zap.String("path", path),
+			zap.String("remote_addr", c.Request.RemoteAddr))
+		c.Header("WWW-Authenticate", `Bearer realm="mcp-gateway", error="invalid_token"`)
+		s.sendProtocolError(c, nil, "Missing or invalid API token", http.StatusUnauthorized, mcp.ErrorCodeInvalidRequest)
+		return
+	}
 
 	// Check auth configuration
 	auth := s.state.GetAuth(prefix)

@@ -3,6 +3,11 @@ pid: "${MCP_GATEWAY_PID:/var/run/mcp-gateway.pid}"
 reload_interval: ${MCP_GATEWAY_RELOAD_INTERVAL:600s}
 reload_switch: ${MCP_GATEWAY_RELOAD_SWITCH:true}
 
+# Gateway endpoint authentication: comma-separated API tokens.
+# Clients must send "Authorization: Bearer <token>" or "X-API-Key: <token>".
+# Empty disables authentication (backward compatible).
+gateway_auth_tokens: "${GATEWAY_AUTH_TOKENS:}"
+
 # Logger configuration
 logger:
   level: "${LOGGER_LEVEL:debug}"                                          # debug, info, warn, error
